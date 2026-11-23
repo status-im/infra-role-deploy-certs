@@ -4,3 +4,8 @@ deploy_certs_owner: 'root'
 # IRC server can't read cert.key file from within container,
 # so we add dockremap group ownership to the cert files
 deploy_certs_group: '100000'
+
+# Symlinks for auto-loading under different name.
+deploy_certs_aliases: {}
+# 'cert.ca-bundle': 'tls.ca-bundle'
+# 'cert.key':       'tls.key'

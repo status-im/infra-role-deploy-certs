@@ -1,3 +1,5 @@
 ---
 - include_tasks: deploy.yml
-  with_items: '{{ deploy_certs_domains }}'
+  loop: '{{ deploy_certs_domains }}'
+  loop_control:
+    loop_var: domain

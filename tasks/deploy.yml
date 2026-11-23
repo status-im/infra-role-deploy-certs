@@ -1,60 +1,54 @@
 ---
 - name: Create certificates directory
   file:
-    path: '/certs/{{ item }}'
+    path:  '/certs/{{ domain }}'
     state: 'directory'
     owner: '{{ deploy_certs_owner }}'
     group: '{{ deploy_certs_group }}'
-    mode: 0755
+    mode:  '0o755'
 
-- name: Set Vault item path based on item value
-  set_fact:
-    vault_item_path: >-
-      certs/{{ 'cheapsslsecurity/' if item in ['status.im'] else 'ssl2buy/' }}/{{ item }}
-
-- name: Copy certificate bundle file
-  copy:
-    dest: '/certs/{{ item }}/cert.ca-bundle'
-    content: '{{ lookup("vault", "{{ vault_item_path }}", field="cert.ca-bundle", stage="all", env="all") }}'
-    owner: '{{ deploy_certs_owner }}'
-    group: '{{ deploy_certs_group }}'
-    mode: 0644
+- name: Load certificate file data
   throttle: 1
+  ansible.builtin.set_fact:
+    deploy_certs_files:
+      '/certs/{{ domain }}/cert.ca-bundle': '{{lookup("vault", "certs/"+domain, field="cert.ca-bundle")}}'
+      '/certs/{{ domain }}/cert.crt':       '{{lookup("vault", "certs/"+domain, field="cert.crt")}}'
+      '/certs/{{ domain }}/cert.key':       '{{lookup("vault", "certs/"+domain, field="cert.key")}}'
 
-- name: Copy certificate file
+- name: Copy certificate files
+  no_log: true
   copy:
-    dest: '/certs/{{ item }}/cert.crt'
-    content: '{{ lookup("vault", "{{ vault_item_path }}", field="cert.crt", stage="all", env="all") }}'
-    owner: '{{ deploy_certs_owner }}'
-    group: '{{ deploy_certs_group }}'
-    mode: 0644
-  throttle: 1
+    dest:    '{{ item.key   | mandatory }}'
+    content: '{{ item.value | mandatory }}'
+    owner:   '{{ deploy_certs_owner }}'
+    group:   '{{ deploy_certs_group }}'
+    mode:    '0o644'
+  loop: '{{ deploy_certs_files | dict2items }}'
 
-- name: Copy certificate key
-  copy:
-    dest: '/certs/{{ item }}/cert.key'
-    content: '{{lookup( "vault", "{{ vault_item_path }}" , field="cert.key", stage="all", env="all") }}'
-    owner: '{{ deploy_certs_owner }}'
-    group: '{{ deploy_certs_group }}'
-    mode: 0640
-  throttle: 1
+- name: Symlink certificate key file
+  ansible.builtin.file:
+    src:   '{{ item.key }}'
+    dest:  '/certs/{{ domain }}/{{ item.value }}'
+    state: 'link'
+    force: true
+  loop: '{{ deploy_certs_aliases | dict2items }}'
 
 - name: Assemble certificate bundle
   shell: |
     awk 1 \
-      /certs/{{ item }}/cert.crt \
-      /certs/{{ item }}/cert.ca-bundle \
-      > /certs/{{ item }}/bundle.crt
+      /certs/{{ domain }}/cert.crt \
+      /certs/{{ domain }}/cert.ca-bundle \
+      > /certs/{{ domain }}/bundle.crt
 
 - name: Adjust certificate bundle perms
   file:
-    path: /certs/{{ item }}/bundle.crt
+    path:  '/certs/{{ domain }}/bundle.crt'
     owner: '{{ deploy_certs_owner }}'
     group: '{{ deploy_certs_group }}'
-    mode: 0644
+    mode:  '0o644'
 
 - name: Validate certificate bundle
   command: |
     openssl verify -CAfile \
-      /certs/{{ item }}/cert.ca-bundle \
-      /certs/{{ item }}/cert.crt
+      /certs/{{ domain }}/cert.ca-bundle \
+      /certs/{{ domain }}/cert.crt
