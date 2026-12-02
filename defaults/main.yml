@@ -1,4 +1,6 @@
 ---
+# Domains to deploy. Each one is read from the password store
+# at certs/<provider>/<domain>/{cert.crt,cert.ca-bundle,cert.key}.
 deploy_certs_domains: []
 deploy_certs_owner: 'root'
 # IRC server can't read cert.key file from within container,

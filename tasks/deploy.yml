@@ -7,19 +7,25 @@
     group: '{{ deploy_certs_group }}'
     mode:  '0o755'
 
+- name: Set password store path based on domain
+  ansible.builtin.set_fact:
+    deploy_certs_pass_path: >-
+      certs/{{ 'cheapsslsecurity' if domain in ['status.im'] else 'ssl2buy' }}/{{ domain }}
+
 - name: Load certificate file data
-  throttle: 1
+  no_log: true
   ansible.builtin.set_fact:
     deploy_certs_files:
-      '/certs/{{ domain }}/cert.ca-bundle': '{{lookup("vault", "certs/"+domain, field="cert.ca-bundle")}}'
-      '/certs/{{ domain }}/cert.crt':       '{{lookup("vault", "certs/"+domain, field="cert.crt")}}'
-      '/certs/{{ domain }}/cert.key':       '{{lookup("vault", "certs/"+domain, field="cert.key")}}'
+      '/certs/{{ domain }}/cert.ca-bundle': '{{ lookup("community.general.passwordstore", deploy_certs_pass_path ~ "/cert.ca-bundle", returnall=true) }}'
+      '/certs/{{ domain }}/cert.crt':       '{{ lookup("community.general.passwordstore", deploy_certs_pass_path ~ "/cert.crt", returnall=true) }}'
+      '/certs/{{ domain }}/cert.key':       '{{ lookup("community.general.passwordstore", deploy_certs_pass_path ~ "/cert.key", returnall=true) }}'
 
 - name: Copy certificate files
   no_log: true
   copy:
-    dest:    '{{ item.key   | mandatory }}'
-    content: '{{ item.value | mandatory }}'
+    dest:    '{{ item.key | mandatory }}'
+    content: |
+      {{ item.value | mandatory | trim }}
     owner:   '{{ deploy_certs_owner }}'
     group:   '{{ deploy_certs_group }}'
     mode:    '0o644'
